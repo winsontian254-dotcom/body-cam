@@ -50,7 +50,12 @@ One in the Chamber, Sharpshooter, Headquarters, Snipers Only, Blades Only, Hardc
 
 ## Run it locally
 
-There is no build step and nothing to install for the game itself: it is plain ES modules.
+There is no build step and nothing to install for the game itself: it is plain ES modules. Browsers will not run it from
+`index.html` opened directly (a `file://` page), so it needs a local web server:
+
+- **Windows:** double-click `PLAY.bat`. It starts a small server (Node.js if installed, otherwise PowerShell) and opens the
+  game in your browser; keep its window open while you play.
+- **Any system with Node.js:** `node tools/serve.mjs --open`, or:
 
 ```sh
 node tools/serve.mjs 8080        # then open http://localhost:8080/

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>LIVE FIRE</title>
 <meta name="description" content="LIVE FIRE — a realistic body-cam tactical team shooter in the browser. Sign in with your Neon Veins account.">
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/menu.css">
 <link rel="stylesheet" href="css/hud.css">
@@ -23,8 +24,21 @@
   <div id="ui"></div>
 </div>
 <div id="boot">LOADING…</div>
+<script>
+/* Runs before the modules: if the game cannot load at all (index.html opened directly as a file, or js/main.js blocked),
+   say why on the boot overlay instead of showing LOADING… forever. */
+function lfNoStart(why) {
+  var b = document.getElementById('boot'); if (!b) return;
+  b.className = 'err'; b.style.display = '';
+  b.innerHTML = '<div class="boot-box"><b>LIVE FIRE could not start</b><p></p><small>To play from a downloaded copy, double-click '
+    + '<b style="display:inline;font-size:inherit">PLAY.bat</b> in the game folder (or run <code>node tools/serve.mjs --open</code>). '
+    + 'Or play online: <a href="https://winsontian254-dotcom.github.io/body-cam/" style="color:#f0b429">winsontian254-dotcom.github.io/body-cam</a></small></div>';
+  b.querySelector('p').textContent = why;
+}
+if (location.protocol === 'file:') lfNoStart('The page was opened directly as a file. Browsers block the game\u2019s scripts there, so it has to be opened through a local web server.');
+</script>
 <script src="https://cdn.jsdelivr.net/npm/babylonjs@9.31.0/babylon.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/babylonjs-loaders@9.31.0/babylonjs.loaders.min.js"></script>
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/main.js" onerror="if (location.protocol !== 'file:') lfNoStart('The game code (js/main.js) failed to load. Check your connection and reload.')"></script>
 </body>
 </html>
