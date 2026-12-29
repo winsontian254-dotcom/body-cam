@@ -9,15 +9,40 @@ const VERSION = '0.2.0';
 const bootEl = document.getElementById('boot');
 
 function setBoot(text) { if (bootEl) { bootEl.classList.remove('err'); bootEl.textContent = text; } }
+// A game file failed to download (dropped connection, proxy/VPN, blocking extension). The browser remembers a failed module
+// for the life of the page, so only a reload retries it: reload automatically up to twice, then explain.
+const LOAD_FAIL = /dynamically imported module|Importing a module script failed|Failed to fetch|NetworkError/i;
+const RETRY_KEY = 'lf-boot-retries';
+let fatalShown = false;
+function failedFiles() {
+  try {
+    return performance.getEntriesByType('resource').filter(r => r.name.startsWith(location.origin) && /\.js(\?|$)/.test(r.name)
+      && typeof r.responseStatus === 'number' && (r.responseStatus === 0 || r.responseStatus >= 400))
+      .map(r => r.name.slice(location.origin.length).replace(/^.*?\/js\//, 'js/') + (r.responseStatus ? ' (HTTP ' + r.responseStatus + ')' : ' (no response)'));
+  } catch (e) { return []; }
+}
 function fatal(err) {
   const msg = (err && err.message) || String(err);
   console.error('[boot] ' + msg, err);
+  if (fatalShown) return;
+  const loadFail = LOAD_FAIL.test(msg) && location.protocol !== 'file:';
+  if (loadFail) {
+    let n = null; try { n = +sessionStorage.getItem(RETRY_KEY) || 0; sessionStorage.setItem(RETRY_KEY, String(n + 1)); } catch (e) { n = null; }
+    if (n !== null && n < 2) { fatalShown = true; setBoot('LOADING… (RETRYING)'); setTimeout(() => location.reload(), 600 + 900 * n); return; }
+  }
+  fatalShown = true;
   if (!bootEl) return;
   bootEl.classList.add('err');
   bootEl.style.display = '';
-  bootEl.innerHTML = '<div class="boot-box"><b>LIVE FIRE could not start</b><p></p><small>Reload the page to try again. If it keeps happening, '
-    + 'update your browser and make sure hardware acceleration (WebGL 2) is on.</small></div>';
-  bootEl.querySelector('p').textContent = msg;
+  const files = loadFail ? failedFiles() : [];
+  bootEl.innerHTML = '<div class="boot-box"><b>LIVE FIRE could not start</b><p></p><small></small>'
+    + '<div style="margin-top:14px"><button class="btn boot-reload">RELOAD</button></div></div>';
+  bootEl.querySelector('p').textContent = msg + (files.length ? '\nFiles that did not load: ' + files.join(', ') : '');
+  bootEl.querySelector('small').textContent = loadFail
+    ? 'Part of the game did not download. This is usually the internet connection, a VPN or proxy, or a browser extension (ad blocker, '
+      + 'privacy or "network sharing" add-ons) blocking a file. Reload; if it keeps happening, try an InPrivate / Incognito window, which turns extensions off.'
+    : 'Reload the page to try again. If it keeps happening, update your browser and make sure hardware acceleration (WebGL 2) is on.';
+  bootEl.querySelector('.boot-reload').onclick = () => { try { sessionStorage.removeItem(RETRY_KEY); } catch (e) { /* ok */ } location.reload(); };
 }
 function hideBoot() { if (bootEl) bootEl.style.display = 'none'; }
 
@@ -49,6 +74,7 @@ async function boot() {
   await startApp(LF);
   import('./ui/account.js').then(m => m.installAccountUI()).catch(e => console.warn('[account] ui unavailable', e));
   booted = true;
+  try { sessionStorage.removeItem(RETRY_KEY); } catch (e) { /* ok */ }
   hideBoot();
 }
 
